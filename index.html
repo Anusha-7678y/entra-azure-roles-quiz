@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entra vs Azure Roles Quiz</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eef5ff;color:#14284b}
+header{background:linear-gradient(120deg,#063b83,#0877d8);color:white;text-align:center;padding:30px 16px}
+header h1{margin:0 0 8px;font-size:clamp(25px,5vw,38px)}header p{margin:0}
+main{max-width:760px;margin:35px auto;padding:0 16px}
+.card{background:white;border-radius:18px;padding:28px;box-shadow:0 8px 28px #174a8018}
+.top{display:flex;justify-content:space-between;gap:12px;color:#0758ae;font-weight:bold;margin-bottom:18px}
+.progress{height:9px;background:#dce8f8;border-radius:20px;overflow:hidden;margin-bottom:24px}
+#bar{height:100%;width:0;background:#0877e8;transition:width .2s}
+h2{font-size:22px;line-height:1.35}
+.option{display:block;border:1px solid #cbd9ec;border-radius:10px;padding:13px;margin:10px 0;cursor:pointer}
+.option:hover{background:#f2f7ff}.option input{margin-right:10px}
+button{border:0;border-radius:10px;padding:13px 22px;background:#0869cf;color:white;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}.actions{text-align:center;margin-top:22px}
+#message{margin-top:16px;font-weight:bold;text-align:center}
+.result{text-align:center}.result strong{display:block;font-size:42px;color:#0869cf;margin:14px}
+small{color:#526783}
+</style>
+</head>
+<body>
+<header>
+  <h1>Entra vs Azure Roles Quiz</h1>
+  <p>Test your cloud identity knowledge</p>
+</header>
+<main>
+  <section class="card" id="quiz">
+    <div class="top"><span id="counter">Question 1 of 5</span><span id="score">Score: —</span></div>
+    <div class="progress"><div id="bar"></div></div>
+    <h2 id="question"></h2>
+    <div id="options"></div>
+    <div class="actions"><button id="next" disabled>Next Question →</button></div>
+    <div id="message"></div>
+  </section>
+  <section class="card result" id="result" hidden>
+    <h2>Quiz Completed!</h2>
+    <strong id="finalScore">0 / 5</strong>
+    <p id="summary"></p>
+    <button onclick="location.reload()">Take Quiz Again</button>
+  </section>
+</main>
+<script>
+const questions = [
+  {q:"Which Microsoft Entra role can manage users and groups?",a:["Global Reader","User Administrator","Billing Administrator","Security Reader"],correct:1},
+  {q:"Which Azure RBAC role can manage resources and assign access to others?",a:["Reader","Owner","Contributor","Guest"],correct:1},
+  {q:"Which is a highly privileged Microsoft Entra role?",a:["Global Administrator","Reader","Contributor","Cost Management Reader"],correct:0},
+  {q:"What can the Azure Reader role do?",a:["View resources","Delete resources","Assign roles","Change resource settings"],correct:0},
+  {q:"What does the principle of least privilege mean?",a:["Give everyone Owner access","Give only the permissions needed","Make everyone Global Administrator","Share one admin account"],correct:1}
+];
+let current=0;
+let answers=Array(questions.length).fill(-1);
+const questionEl=document.getElementById("question");
+const optionsEl=document.getElementById("options");
+const nextBtn=document.getElementById("next");
+
+function showQuestion(){
+  const item=questions[current];
+  document.getElementById("counter").textContent=`Question ${current+1} of ${questions.length}`;
+  document.getElementById("score").textContent="Answer each question";
+  document.getElementById("bar").style.width=`${current/questions.length*100}%`;
+  questionEl.textContent=item.q;
+  optionsEl.innerHTML="";
+  item.a.forEach((choice,index)=>{
+    const label=document.createElement("label");
+    label.className="option";
+    label.innerHTML=`<input type="radio" name="answer" value="${index}"> ${choice}`;
+    label.querySelector("input").addEventListener("change",()=>{
+      answers[current]=index; nextBtn.disabled=false;
+    });
+    optionsEl.appendChild(label);
+  });
+  nextBtn.textContent=current===questions.length-1?"Submit Quiz":"Next Question →";
+  nextBtn.disabled=answers[current]===-1;
+  document.getElementById("message").textContent="";
+}
+nextBtn.addEventListener("click",async()=>{
+  if(answers[current]===-1)return;
+  if(current<questions.length-1){current++;showQuestion();return;}
+  nextBtn.disabled=true;
+  document.getElementById("message").textContent="Calculating your result...";
+  try{
+    const response=await fetch("/api/score",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({answers})});
+    if(!response.ok)throw new Error("API request failed");
+    const data=await response.json();
+    document.getElementById("quiz").hidden=true;
+    document.getElementById("result").hidden=false;
+    document.getElementById("finalScore").textContent=`${data.correct} / ${data.total}`;
+    document.getElementById("summary").textContent=`Correct: ${data.correct} | Wrong: ${data.wrong} | Percentage: ${data.percentage}%`;
+  }catch(error){
+    document.getElementById("message").textContent="Could not get the result. Check that the Azure Function is deployed.";
+    nextBtn.disabled=false;
+  }
+});
+showQuestion();
+</script>
+</body>
+</html>
